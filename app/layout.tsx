@@ -3,6 +3,7 @@ import { Archivo, Geist, Geist_Mono } from "next/font/google";
 import "@/app/styles/globals.css";
 import { AuthProvider } from "@/app/providers/AuthProvider";
 import { QueryProvider } from "@/app/providers/QueryProvider";
+import { Toaster } from "@/shared/ui/toaster";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -33,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="es"
       className={`${geistSans.variable} ${geistMono.variable} ${archivo.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col"><AuthProvider><QueryProvider>{children}</QueryProvider></AuthProvider></body>
+      <body className="min-h-full flex flex-col"><AuthProvider><QueryProvider>{children}</QueryProvider></AuthProvider><Toaster /></body>
     </html>
   );
 }
