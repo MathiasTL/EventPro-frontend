@@ -6,7 +6,6 @@ import { ProblemSection } from "./ui/problem-section";
 import { FlowSection } from "./ui/flow-section";
 import { ControlSection } from "./ui/control-section";
 import { ProductSection } from "./ui/product-section";
-import { ArchitectureSection } from "./ui/architecture-section";
 import { ImpactSection } from "./ui/impact-section";
 import { TeamSection } from "./ui/team-section";
 import { ClosingCta } from "./ui/closing-cta";
@@ -22,7 +21,6 @@ export function ShowcasePage() {
         <FlowSection />
         <ControlSection />
         <ProductSection />
-        <ArchitectureSection />
         <ImpactSection />
         <TeamSection />
         <ClosingCta />

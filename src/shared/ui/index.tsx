@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useId, useRef } from "react";
 
+export { Toaster } from "./toaster";
+
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
