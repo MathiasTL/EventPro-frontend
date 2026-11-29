@@ -273,6 +273,10 @@ Quiet and square-ish, 44px on touch, 40px at `lg` (same height as fields, so the
 - **Footer:** user name truncated, outline "Salir" button in pass-white on ink.
 - **Focus:** pass-white outline inset on ink; magenta on the active (pass-white) item.
 
+### Dashboard hero band
+
+The light dashboard uses one ink band for period controls, condensed tabular KPIs, and the monthly trend. The collected-revenue area can fade from magenta into ink. Pass-white focus rings and a labeled secondary line keep controls and series legible on the dark surface.
+
 ### Conversation Row (signature)
 A pass-white strip at least 5.75rem tall with a vertical credential band on its left edge. Band: width = urgency (Derivada 48px signal, Tú 36px magenta, Enc 36px ink with the holder's initials, Libre 36px strong-hairline, Bot 24px cobalt), label rotated and condensed. Content: condensed-caps client name, relative time (tabular, bold when pending), preview (semibold when unread), pending rows add the handoff reason in bold, then a mark + lead status, then the unread badge. Selected: white with a 2px inset ink ring. Mark grammar: outline at rest (bot, free), filled when a person holds it (tú, enc, derivada), struck-through text when resolved.
 

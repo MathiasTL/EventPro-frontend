@@ -57,6 +57,11 @@
   --ep-progress-field: #e0f1f5;
   /* Brand accent from the logo (deep violet). Never a state color, never body text on dark. */
   --ep-violet: #210151;
+  --ep-chart-1: var(--ep-violet);
+  --ep-chart-2: var(--ep-progress);
+  --ep-chart-3: var(--ep-body);
+  --ep-chart-4: var(--ep-success);
+  --ep-chart-5: var(--ep-danger);
   --ep-whatsapp: #25d366;
   --ep-whatsapp-ink: #052e16;
   --ep-brand-gradient: linear-gradient(135deg, #c9035c, #210151);

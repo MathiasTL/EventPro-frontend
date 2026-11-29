@@ -3,22 +3,23 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  CalendarDays, ChartLine, FileText, Inbox, Layers, MessagesSquare, Package, ReceiptText, ScrollText, Users, Wallet, type LucideIcon,
+  CalendarDays, FileText, Inbox, Layers, LayoutDashboard, MessagesSquare, Package, ReceiptText, ScrollText, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/entities/auth/context";
 import { canAccessConversations } from "@/app/routes/roles";
+import { initials } from "@/shared/lib/format";
 import { Wordmark } from "@/shared/ui/Wordmark";
 
 const links: { href: string; label: string; icon: LucideIcon; visible: (role: string) => boolean }[] = [
+  { href: "/panel/dashboard", label: "Dashboard", icon: LayoutDashboard, visible: () => true },
   { href: "/panel/solicitudes", label: "Solicitudes", icon: Inbox, visible: () => true },
   { href: "/panel/catalogo", label: "Catálogo", icon: Package, visible: () => true },
   { href: "/panel/sobrecupo", label: "Sobrecupo", icon: Layers, visible: () => true },
   { href: "/panel/cronograma", label: "Cronograma", icon: CalendarDays, visible: () => true },
   { href: "/panel/pagos", label: "Pagos", icon: Wallet, visible: () => true },
   { href: "/panel/contratos", label: "Contratos", icon: FileText, visible: () => true },
-  { href: "/panel/finanzas", label: "Finanzas", icon: ChartLine, visible: () => true },
   { href: "/panel/usuarios", label: "Usuarios", icon: Users, visible: (role: string) => role === "SUPERADMIN" },
   { href: "/panel/auditoria", label: "Auditoría", icon: ScrollText, visible: () => true },
   { href: "/panel/conversations", label: "Conversaciones", icon: MessagesSquare, visible: canAccessConversations },
@@ -94,12 +95,15 @@ export function PanelShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-ep-ink-line px-2 pt-3.5 text-sm">
-          <span className="min-w-0 truncate" title={user.full_name}>{user.full_name}</span>
+        <div className="mt-auto grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-t border-ep-ink-line px-1 pt-3.5 text-sm">
+          <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-ep-ink-line text-xs font-semibold text-ep-pass">
+            {initials(user.full_name)}
+          </span>
+          <span className="truncate" title={user.full_name}>{user.full_name}</span>
           <button
             type="button"
             onClick={logout}
-            className="flex min-h-11 shrink-0 items-center rounded-md border border-ep-ink-mute px-3 text-xs font-semibold text-ep-pass hover:bg-ep-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ep-pass lg:min-h-8"
+            className="flex min-h-11 shrink-0 items-center rounded-md border border-ep-ink-mute px-2.5 text-xs font-semibold text-ep-pass hover:bg-ep-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ep-pass lg:min-h-8"
           >
             Salir
           </button>

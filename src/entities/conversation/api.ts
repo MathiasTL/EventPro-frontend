@@ -25,3 +25,15 @@ export const getConversation = (id: number) => apiFetch<Conversation>(`/conversa
 
 /** Marks the thread as read for the current user (204, no body). */
 export const markConversationRead = (id: number) => apiFetch<void>(`/conversations/${id}/read`, { method: "POST" });
+
+/** Counts unread threads in the active inbox across all pages. */
+export async function countUnreadConversations(): Promise<number> {
+  const pageSize = 100;
+  const first = await listConversations({}, 1, pageSize);
+  const count = (page: ConversationPage) => page.items.filter(item => item.unread_count > 0).length;
+  let unread = count(first);
+  for (let page = 2; page <= Math.ceil(first.total / first.page_size); page++) {
+    unread += count(await listConversations({}, page, pageSize));
+  }
+  return unread;
+}
