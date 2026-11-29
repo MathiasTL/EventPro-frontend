@@ -1,120 +1,101 @@
-import { Banknote, CircleDollarSign, ReceiptText, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
-import { formatSoles } from "@/shared/lib/format";
-import { Badge, Panel } from "@/shared/ui";
 import type { Period } from "../period";
 import type { usePeriodMetrics } from "../queries";
-import { SectionContent, type SectionQuery } from "./feedback";
+import { DashboardSkeleton, SectionContent, type SectionQuery } from "./feedback";
 
-const numberFormat = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 1 });
-const deltaFormat = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 1, signDisplay: "exceptZero" });
 const percentFormat = new Intl.NumberFormat("es-PE", { style: "percent", maximumFractionDigits: 1 });
+const deltaFormat = new Intl.NumberFormat("es-PE", { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" });
+const moneyFormat = new Intl.NumberFormat("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function conversionRate(total?: number, converted?: number) {
   if (total === undefined || converted === undefined) return undefined;
   return total === 0 ? 0 : converted / total;
 }
 
+function quoteQuery(total: SectionQuery, converted: SectionQuery): SectionQuery {
+  return {
+    isPending: total.isPending || converted.isPending,
+    error: total.error ?? converted.error,
+    refetch: () => Promise.allSettled([total.refetch(), converted.refetch()]),
+  };
+}
+
 type Metric = {
   label: string;
-  icon: LucideIcon;
   value?: number;
   previous?: number;
-  format: (value: number) => string;
-  query: SectionQuery;
-  description?: string;
-  breakdown?: { label: string; value: string }[];
-  lowerIsBetter?: boolean;
+  context?: string;
+  currentQuery: SectionQuery;
+  comparisonQuery: SectionQuery;
+  unit: "money" | "percent";
 };
+
+function MetricDelta({ value, previous, comparisonQuery, period }: Metric & { period: Period }) {
+  if (comparisonQuery.isPending) return <DashboardSkeleton dark className="h-6 w-36" />;
+  if (comparisonQuery.error) {
+    return (
+      <button type="button" onClick={() => void comparisonQuery.refetch()}
+        className="min-h-11 rounded-sm text-xs font-semibold text-ep-pass underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">
+        Reintentar comparación
+      </button>
+    );
+  }
+
+  const delta = previous && value !== undefined ? (value - previous) / Math.abs(previous) : undefined;
+  const rounded = delta === undefined ? undefined : Math.round(delta * 1000) / 1000;
+  const tone = rounded === undefined || rounded === 0
+    ? "bg-ep-ink-line text-ep-rail-text"
+    : rounded > 0 ? "bg-ep-success-field text-ep-success" : "bg-ep-danger-field text-ep-danger";
+
+  return (
+    <p className={`w-fit rounded-sm px-2 py-1 text-xs font-semibold tabular-nums ${tone}`}>
+      {rounded === undefined
+        ? "Sin base de comparación"
+        : `${deltaFormat.format(rounded)} vs. ${period.kind === "month" ? "mes anterior" : "semana anterior"}`}
+    </p>
+  );
+}
 
 export function DashboardMetrics({ metrics, period }: { metrics: ReturnType<typeof usePeriodMetrics>; period: Period }) {
   const { pnl, previousPnl, collections, previousCollections, quotes, previousQuotes, converted, previousConverted } = metrics;
-  const profit = pnl.data;
-  const lastProfit = previousPnl.data;
   const collected = collections.data?.collected;
+  const profit = pnl.data;
   const cards: Metric[] = [
     {
-      label: "Ingresos cobrados", icon: Wallet, value: collected?.total,
-      previous: previousCollections.data?.collected.total, query: collections, format: formatSoles,
-      description: "Pagos verificados",
-      breakdown: collected ? [
-        { label: "Adelantos", value: formatSoles(collected.advance) },
-        { label: "Saldos", value: formatSoles(collected.balance) },
-        { label: "Horas extra", value: formatSoles(collected.extension) },
-      ] : [],
+      label: "Cobrado", value: collected?.total, previous: previousCollections.data?.collected.total,
+      context: collected && `${collected.payments_count} ${collected.payments_count === 1 ? "pago verificado" : "pagos verificados"}`,
+      currentQuery: collections, comparisonQuery: previousCollections, unit: "money",
     },
     {
-      label: "Utilidad neta", icon: TrendingUp, value: profit?.net_profit,
-      previous: lastProfit?.net_profit, query: pnl, format: formatSoles,
-      description: "Ingresos brutos menos costos directos",
-      breakdown: profit ? [
-        { label: "Ingresos brutos", value: formatSoles(profit.gross_revenue) },
-        { label: "Costos directos", value: formatSoles(profit.direct_costs.total_costs) },
-        { label: "Margen de utilidad", value: percentFormat.format(profit.profit_margin_percentage / 100) },
-      ] : [],
+      label: "Utilidad neta", value: profit?.net_profit, previous: previousPnl.data?.net_profit,
+      context: profit && `Margen ${percentFormat.format(profit.profit_margin_percentage / 100)}`,
+      currentQuery: pnl, comparisonQuery: previousPnl, unit: "money",
     },
-    { label: "Cotizaciones del período", icon: ReceiptText, value: quotes.data, previous: previousQuotes.data, query: quotes, format: numberFormat.format, description: "Por fecha del evento" },
     {
-      label: "Tasa de conversión", icon: TrendingUp,
-      value: conversionRate(quotes.data, converted.data),
+      label: "Conversión", value: conversionRate(quotes.data, converted.data),
       previous: conversionRate(previousQuotes.data, previousConverted.data),
-      query: {
-        isPending: quotes.isPending || converted.isPending,
-        error: quotes.error ?? converted.error,
-        refetch: () => Promise.allSettled([quotes.refetch(), converted.refetch()]),
-      },
-      format: percentFormat.format,
-      description: "Convertidas del total de cotizaciones",
+      context: quotes.data !== undefined && converted.data !== undefined
+        ? `${converted.data} de ${quotes.data} ${quotes.data === 1 ? "cotización" : "cotizaciones"}` : undefined,
+      currentQuery: quoteQuery(quotes, converted), comparisonQuery: quoteQuery(previousQuotes, previousConverted), unit: "percent",
     },
-    { label: "Ingresos brutos", icon: Banknote, value: profit?.gross_revenue, previous: lastProfit?.gross_revenue, query: pnl, format: formatSoles },
-    { label: "Costos directos", icon: CircleDollarSign, value: profit?.direct_costs.total_costs, previous: lastProfit?.direct_costs.total_costs, query: pnl, format: formatSoles, lowerIsBetter: true },
   ];
 
   return (
-    <section aria-label="Indicadores del período" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-      {cards.map(({ icon: Icon, ...metric }) => {
-        const { value, previous, description, label, breakdown, lowerIsBetter } = metric;
-        const hero = breakdown !== undefined;
-        const delta = previous && value !== undefined ? (value - previous) / Math.abs(previous) * 100 : undefined;
-        const roundedDelta = delta === undefined ? undefined : Math.round(delta * 10) / 10;
-        const direction = (roundedDelta ?? 0) * (lowerIsBetter ? -1 : 1);
-        return (
-          <Panel key={label} className={`flex min-w-0 flex-col p-4! ${hero ? "xl:row-span-2 xl:p-6!" : ""}`}>
-            <div className="mb-3 flex items-center gap-2.5">
-              <span className={`grid shrink-0 place-items-center rounded-lg ${hero ? "size-10 bg-ep-progress-field text-ep-progress" : "size-8 bg-ep-neutral-field text-ep-body"}`}>
-                <Icon aria-hidden size={hero ? 21 : 17} strokeWidth={1.75} />
-              </span>
-              <h2 className="text-sm font-semibold text-ep-body">{label}</h2>
-            </div>
-            <SectionContent query={metric.query} skeletonClass={hero ? "h-24" : "h-14"}>
-              <div>
-                <p className={`font-bold break-words tabular-nums text-ep-ink ${hero ? "text-3xl 2xl:text-4xl" : "text-2xl"}`}>
-                  {value === undefined ? "—" : metric.format(value)}
-                </p>
-                {description && <p className="mt-1 text-xs text-ep-mute">{description}</p>}
-              </div>
-              <div className="mt-2">
-                <Badge tone={direction === 0 ? "neutral" : direction > 0 ? "success" : "danger"}>
-                  {roundedDelta === undefined
-                    ? <span aria-label="Comparación no disponible">—</span>
-                    : `${deltaFormat.format(roundedDelta)}% vs ${period.kind === "month" ? "mes anterior" : "semana anterior"}`}
-                </Badge>
-              </div>
-              {breakdown && breakdown.length > 0 && (
-                <div className="mt-auto pt-4">
-                  <dl className="space-y-2 border-t border-ep-line pt-3 text-xs">
-                    {breakdown.map(item => (
-                      <div key={item.label} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                        <dt className="text-ep-body">{item.label}</dt>
-                        <dd className="font-semibold tabular-nums text-ep-ink">{item.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              )}
-            </SectionContent>
-          </Panel>
-        );
-      })}
+    <section aria-label="Indicadores del período"
+      className="grid divide-y divide-ep-ink-line border-y border-ep-ink-line md:grid-cols-3 md:divide-x md:divide-y-0">
+      {cards.map(metric => (
+        <div key={metric.label} className="min-w-0 space-y-2 py-4 md:px-4 first:md:pl-0 last:md:pr-0 xl:py-6 xl:pl-6">
+          <h2 className="text-sm font-semibold text-ep-rail-text">{metric.label}</h2>
+          <SectionContent query={metric.currentQuery} dark skeletonClass="h-24 w-4/5">
+            <p className="ep-cond break-words text-5xl leading-none tracking-normal tabular-nums text-ep-pass xl:text-6xl">
+              {metric.value === undefined ? "—" : metric.unit === "money" ? (
+                <><span className="mr-1.5 text-2xl text-ep-rail-text xl:text-3xl">S/</span>{moneyFormat.format(metric.value)}</>
+              ) : percentFormat.format(metric.value)}
+            </p>
+            {metric.context && <p className="text-sm text-ep-rail-text">{metric.context}</p>}
+            <MetricDelta {...metric} period={period} />
+          </SectionContent>
+        </div>
+      ))}
     </section>
   );
 }
