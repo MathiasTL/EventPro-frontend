@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { listResources } from "@/entities/catalog/api";
 import type { Resource } from "@/entities/catalog/types";
 import { apiFetch } from "@/shared/api/client";
+import { apiErrorMessage } from "@/shared/api/error-message";
 import { downloadBase64Pdf } from "@/shared/lib/download";
 import { formatSoles } from "@/shared/lib/format";
-import { Badge, Button, EmptyState, ErrorBanner, Field, Input, LoadingState, Select } from "@/shared/ui";
+import { notify } from "@/shared/lib/notify";
+import { Badge, Button, EmptyState, ErrorBanner, Field, Input, LoadingState, Select, Textarea } from "@/shared/ui";
 import { ManualBookingFlow, type BookingInput } from "./bookings";
 
 type Budget = {
@@ -39,6 +41,7 @@ export function BudgetProcess() {
   const [extras, setExtras] = useState<Resource[]>([]);
   const [packageId, setPackageId] = useState("");
   const [themeId, setThemeId] = useState("");
+  const [clientTransport, setClientTransport] = useState(true);
   const [selectedExtras, setSelectedExtras] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -51,7 +54,7 @@ export function BudgetProcess() {
     let cancelled = false;
     Promise.all([listResources("packages"), listResources("extras")])
       .then(([p, e]) => { if (!cancelled) { setPackages(p.items.filter(item => item.is_active)); setExtras(e.items.filter(item => item.is_active)); } })
-      .catch(caught => { if (!cancelled) setError(caught instanceof Error ? caught.message : "No se pudo cargar el catálogo."); })
+      .catch(caught => { if (!cancelled) setError(apiErrorMessage(caught, "No se pudo cargar el catálogo.")); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
@@ -70,12 +73,15 @@ export function BudgetProcess() {
         package_id: selectedPackage.id,
         theme_id: themeId || null,
         extra_ids: selectedExtras,
-        client_provides_transport: data.get("transport") === "on",
+        client_provides_transport: clientTransport,
+        manual_mobility_amount: clientTransport ? "0.00" : Number(data.get("mobility_amount")).toFixed(2),
+        mobility_override_reason: clientTransport ? null : String(data.get("mobility_reason")).trim(),
       };
       const result = await apiFetch<Budget>("/budgets/prepare", { method: "POST", body });
       setPreparedRequest({ ...body, phone: String(data.get("phone")).trim(), district: String(data.get("district")).trim() });
       setBudget(result);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se pudo preparar el presupuesto."); }
+      notify.success("Presupuesto generado", { description: `${result.package_name} · Total ${formatSoles(result.total_amount)}` });
+    } catch (caught) { notify.error("No se pudo generar el presupuesto", { description: apiErrorMessage(caught) }); }
     finally { setBusy(false); }
   }
 
@@ -101,13 +107,19 @@ export function BudgetProcess() {
         <Field label="Temática compatible"><Select value={themeId} onChange={event => setThemeId(event.target.value)}><option value="">Sin temática</option>{selectedPackage?.compatible_themes?.filter(item => item.is_active !== false).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></Field>
       </fieldset>
       <fieldset disabled={busy}><legend className="mb-2 text-sm font-semibold text-ep-ink">Extras</legend><div className="grid gap-2 sm:grid-cols-2">{extras.map(item => <label key={item.id} className="flex min-h-10 items-center gap-2 rounded-lg border border-ep-line px-3 py-2 text-sm text-ep-body"><input type="checkbox" className={checkClass} checked={selectedExtras.includes(item.id)} onChange={event => setSelectedExtras(event.target.checked ? [...selectedExtras, item.id] : selectedExtras.filter(id => id !== item.id))} />{item.name} · {formatSoles(item.sale_price)}</label>)}</div></fieldset>
-      <label className="flex items-start gap-2 rounded-lg border border-ep-line bg-ep-wash p-4 text-sm text-ep-body"><input className={`mt-1 ${checkClass}`} name="transport" type="checkbox" required disabled={busy} /><span>El cliente proporcionará transporte de ida y vuelta para personal y equipos. La movilidad se exonera (S/ 0). Este flujo inicial requiere esta modalidad.</span></label>
+      <div className="space-y-4 rounded-lg border border-ep-line bg-ep-wash p-4">
+        <label className="flex items-start gap-2 text-sm text-ep-body"><input className={`mt-1 ${checkClass}`} type="checkbox" checked={clientTransport} onChange={event => setClientTransport(event.target.checked)} disabled={busy} /><span>El cliente proporcionará transporte de ida y vuelta para personal y equipos. La movilidad se exonera (S/ 0). Si no lo marcas, indica el importe de movilidad y su motivo.</span></label>
+        {!clientTransport && <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Movilidad (S/)"><Input name="mobility_amount" type="number" inputMode="decimal" min="0.01" max="99999999.99" step="0.01" required disabled={busy} /></Field>
+          <Field label="Motivo del importe de movilidad"><Textarea name="mobility_reason" required minLength={10} maxLength={500} rows={2} disabled={busy} placeholder="Ej.: distancia al distrito y peajes" /></Field>
+        </div>}
+      </div>
       <Button type="submit" disabled={busy}>{busy ? "Consultando disponibilidad y generando PDF…" : "Generar presupuesto"}</Button>
     </form>}
     {budget && <section aria-live="polite" className="space-y-4 rounded-lg border border-ep-ink bg-ep-wash p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="ep-cond text-xl text-ep-ink">Presupuesto generado</h3><Badge tone={budget.availability_status === "AVAILABLE" ? "success" : "warning"}>{statuses[budget.availability_status]}</Badge></div>
       <p className="text-sm text-ep-body">{budget.package_name} · {budget.duration_minutes} minutos{budget.theme_name && ` · ${budget.theme_name}`}</p>
-      <dl className="space-y-2 text-sm text-ep-body">{budget.lines.map((line, index) => <div key={index} className="flex justify-between gap-4"><dt>{line.name}</dt><dd className="tabular-nums">{formatSoles(line.amount)}</dd></div>)}{[["Subtotal servicios", budget.services_subtotal], ["Movilidad (transporte del cliente)", budget.mobility_amount], ["Total", budget.total_amount], ["Adelanto requerido (10%)", budget.advance_amount], ["Saldo previsto", budget.pending_balance]].map(([label, amount]) => <div key={label} className="flex justify-between gap-4 border-t border-ep-line pt-2"><dt className="font-semibold text-ep-ink">{label}</dt><dd className="tabular-nums text-ep-ink">{formatSoles(amount)}</dd></div>)}</dl>
+      <dl className="space-y-2 text-sm text-ep-body">{budget.lines.map((line, index) => <div key={index} className="flex justify-between gap-4"><dt>{line.name}</dt><dd className="tabular-nums">{formatSoles(line.amount)}</dd></div>)}{[["Subtotal servicios", budget.services_subtotal], [preparedRequest?.client_provides_transport === false ? "Movilidad (importe manual)" : "Movilidad (transporte del cliente)", budget.mobility_amount], ["Total", budget.total_amount], ["Adelanto requerido (10%)", budget.advance_amount], ["Saldo previsto", budget.pending_balance]].map(([label, amount]) => <div key={label} className="flex justify-between gap-4 border-t border-ep-line pt-2"><dt className="font-semibold text-ep-ink">{label}</dt><dd className="tabular-nums text-ep-ink">{formatSoles(amount)}</dd></div>)}</dl>
       <p className="text-sm text-ep-body">Este presupuesto no reserva la fecha ni acredita un pago. {budget.availability_status !== "AVAILABLE" ? "Resuelve el conflicto o el sobrecupo antes de confirmar el servicio." : "La disponibilidad se revalida al confirmar el adelanto."}</p>
       <Button onClick={download}>Descargar presupuesto PDF</Button>
       <p className="text-xs text-ep-mute">Referencia: {budget.budget_id}</p>
