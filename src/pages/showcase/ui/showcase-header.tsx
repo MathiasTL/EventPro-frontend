@@ -9,7 +9,6 @@ const navigation = [
   { href: "#problema", label: "Problema" },
   { href: "#flujo", label: "Cómo funciona" },
   { href: "#producto", label: "Producto" },
-  { href: "#arquitectura", label: "Arquitectura" },
 ] as const;
 
 function Logo() {
