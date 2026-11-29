@@ -30,3 +30,11 @@ export type FinancialCollections = {
   refunds: { refund_pending: number; refunded: number };
   receivable: { amount: number; events_count: number };
 };
+
+export type ExecutiveDashboard = {
+  period: string;
+  net_profit_by_month: { period: string; net_profit: number }[];
+  events_by_package: { package_id: string; name: string; events: number }[];
+  top_extras: { extra_id: string; name: string; times_hired: number }[];
+  events_by_district: { district: string; events: number }[];
+};

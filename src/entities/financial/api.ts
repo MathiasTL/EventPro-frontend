@@ -1,5 +1,5 @@
 import { apiFetch } from "@/shared/api/client";
-import type { FinancialCollections, FinancialPnl, PeriodType } from "./types";
+import type { ExecutiveDashboard, FinancialCollections, FinancialPnl, PeriodType } from "./types";
 
 export type FinancialPnlQuery = {
   period_type: PeriodType;
@@ -22,4 +22,9 @@ export function getFinancialPnl(query: FinancialPnlQuery): Promise<FinancialPnl>
 
 export function getFinancialCollections(query: FinancialPnlQuery): Promise<FinancialCollections> {
   return apiFetch<FinancialCollections>(`/reports/financial/collections?${financialPeriodParams(query).toString()}`);
+}
+
+export function getExecutiveDashboard(year: number, month: number): Promise<ExecutiveDashboard> {
+  const params = new URLSearchParams({ year: String(year), month: String(month), compare_months: "6" });
+  return apiFetch<ExecutiveDashboard>(`/reports/dashboard?${params}`);
 }
