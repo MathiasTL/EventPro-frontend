@@ -7,7 +7,7 @@ import { FlowSection } from "./ui/flow-section";
 import { ControlSection } from "./ui/control-section";
 import { ProductSection } from "./ui/product-section";
 import { ImpactSection } from "./ui/impact-section";
-import { TeamSection } from "./ui/team-section";
+import { WhySection } from "./ui/why-section";
 import { ClosingCta } from "./ui/closing-cta";
 
 export function ShowcasePage() {
@@ -22,7 +22,7 @@ export function ShowcasePage() {
         <ControlSection />
         <ProductSection />
         <ImpactSection />
-        <TeamSection />
+        <WhySection />
         <ClosingCta />
       </main>
       <ShowcaseFooter />
